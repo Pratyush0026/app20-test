@@ -24,7 +24,7 @@ export function useAuth(): AuthContextType {
 
     async function verifyToken() {
       try {
-        const response = await fetch("http://127.0.0.1:8000/api/verify-token/", {
+        const response = await fetch("https://offer.app20.in/api/verify-token/", {
           method: "POST",
           headers: {
             "Content-Type": "application/json",

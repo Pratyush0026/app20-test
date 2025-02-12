@@ -15,7 +15,7 @@ interface Offer {
 async function getOffers(): Promise<Offer[]> {
   try {
     const response = await fetch(
-      "http://127.0.0.1:8000/offer/list-all-offers/"
+      "https://offer.app20.in/offer/list-all-offers/"
     );
     if (!response.ok) {
       throw new Error("Failed to fetch offers");

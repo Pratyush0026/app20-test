@@ -49,7 +49,7 @@ export default function OfferSubmissionsClient({ id }: { id: string }) {
     const fetchSubmissions = async () => {
       try {
         const response = await fetch(
-          `http://127.0.0.1:8000/offer/offer-submissions/?id=${id}`
+          `https://offer.app20.in/offer/offer-submissions/?id=${id}`
         );
         const data = await response.json();
         setSubmissions(data);
@@ -95,7 +95,7 @@ export default function OfferSubmissionsClient({ id }: { id: string }) {
     try {
       if (newStatus === "paid") {
         const response = await fetch(
-          "http://127.0.0.1:8000/offer/update-task-status/",
+          "https://offer.app20.in/offer/update-task-status/",
           {
             method: "PUT",
             headers: {
@@ -114,7 +114,7 @@ export default function OfferSubmissionsClient({ id }: { id: string }) {
         }
       } else if (newStatus === "rejected") {
         const response = await fetch(
-          "http://127.0.0.1:8000/offer/reject-task/",
+          "https://offer.app20.in/offer/reject-task/",
           {
             method: "PUT",
             headers: {
