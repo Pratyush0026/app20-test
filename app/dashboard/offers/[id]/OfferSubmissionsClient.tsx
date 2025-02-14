@@ -28,6 +28,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Check, X, Eye } from "lucide-react";
+import Image from "next/image";
 
 interface Submission {
   id: number;
@@ -45,10 +46,10 @@ const ITEMS_PER_PAGE = 10;
 export default function OfferSubmissionsClient({ id }: { id: string }) {
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const [submissions, setSubmissions] = useState<Submission[]>([]);
-  const [totalItems, setTotalItems] = useState(0);
+  // const [totalItems, setTotalItems] = useState(0);
   const [currentPage, setCurrentPage] = useState(1);
-  const [isLoading, setIsLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  // const [isLoading, setIsLoading] = useState(true);
+  // const [error, setError] = useState<string | null>(null);
   const [mediaUrl, setMediaUrl] = useState<string | null>(null);
   const [rejectionReason, setRejectionReason] = useState("");
   const [rejectionDialogOpen, setRejectionDialogOpen] = useState(false);
@@ -428,33 +429,38 @@ export default function OfferSubmissionsClient({ id }: { id: string }) {
             ))} */}
 
 {mediaUrl && (
-  isVideoFile(mediaUrl) ? (
-    <div className="w-full flex flex-col items-center">
-      <video
-        ref={videoRef}
-        controls
-        className="max-w-full max-h-[80vh] object-contain mx-auto"
-      >
-        <source src={mediaUrl} type="video/mp4" />
-        Your browser does not support the video tag.
-      </video>
+        isVideoFile(mediaUrl) ? (
+          <div className="w-full flex flex-col items-center">
+            <video
+              ref={videoRef}
+              controls
+              className="max-w-full max-h-[80vh] object-contain mx-auto"
+            >
+              <source src={mediaUrl} type="video/mp4" />
+              Your browser does not support the video tag.
+            </video>
 
-      <div className="flex justify-center gap-4 mt-2">
-        <Button onClick={() => videoRef.current?.play()}>▶ Play</Button>
-        <Button onClick={() => videoRef.current?.pause()}>⏸ Pause</Button>
-        <Button onClick={() => (videoRef.current!.playbackRate = 1)}>1x</Button>
-        <Button onClick={() => (videoRef.current!.playbackRate = 1.5)}>1.5x</Button>
-        <Button onClick={() => (videoRef.current!.playbackRate = 2)}>2x</Button>
-      </div>
-    </div>
-  ) : (
-    <img
-      src={mediaUrl}
-      alt="Submission"
-      className="max-w-full max-h-[80vh] object-contain mx-auto"
-    />
-  )
-)}
+            {/* Video Controls */}
+            <div className="flex justify-center gap-4 mt-2">
+              <button onClick={() => videoRef.current?.play()}>▶ Play</button>
+              <button onClick={() => videoRef.current?.pause()}>⏸ Pause</button>
+              <button onClick={() => (videoRef.current!.playbackRate = 1)}>1x</button>
+              <button onClick={() => (videoRef.current!.playbackRate = 1.5)}>1.5x</button>
+              <button onClick={() => (videoRef.current!.playbackRate = 2)}>2x</button>
+            </div>
+          </div>
+        ) : (
+          <div className="flex justify-center">
+            <Image
+              src={mediaUrl}
+              alt="Submission"
+              width={800} 
+              height={600} 
+              className="max-w-full max-h-[80vh] object-contain mx-auto"
+            />
+          </div>
+        )
+      )}
 
         </DialogContent>
       </Dialog>
