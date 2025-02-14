@@ -91,11 +91,11 @@ export default function OfferSubmissionsClient({ id }: { id: string }) {
         const data = await response.json();
 
         // Debugging logs
-        console.log("API Response:", data);
-        console.log(
-          "Total Entries Received:",
-          Array.isArray(data) ? data.length : "Not an array"
-        );
+        // console.log("API Response:", data);
+        // console.log(
+        //   "Total Entries Received:",
+        //   Array.isArray(data) ? data.length : "Not an array"
+        // );
 
         setSubmissions(data);
       } catch (error) {

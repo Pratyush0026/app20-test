@@ -39,17 +39,17 @@ async function getOffers(): Promise<Offer[]> {
     const data = await response.json();
     
     // Log entire response
-    console.log("Full API Response:", data);
+    // console.log("Full API Response:", data);
     
     // Log submissions for each offer
-    data.forEach((offer: Offer) => {
-      console.log(`\nSubmission details for ${offer.name} (ID: ${offer.id}):`, {
-        totalSubmissions: offer.submissions,
-        todaySubmissions: offer.submissions_today,
-        unpaidSubmissions: offer.unpaid_submissions,
-        isActive: offer.isActive
-      });
-    });
+    // data.forEach((offer: Offer) => {
+    //   console.log(`\nSubmission details for ${offer.name} (ID: ${offer.id}):`, {
+    //     totalSubmissions: offer.submissions,
+    //     todaySubmissions: offer.submissions_today,
+    //     unpaidSubmissions: offer.unpaid_submissions,
+    //     isActive: offer.isActive
+    //   });
+    // });
 
     return data;
   } catch (error) {
