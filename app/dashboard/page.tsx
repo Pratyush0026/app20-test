@@ -12,6 +12,22 @@ interface Offer {
   isActive: boolean;
 }
 
+// async function getOffers(): Promise<Offer[]> {
+//   try {
+//     const response = await fetch(
+//       "https://offer.app20.in/offer/list-all-offers/"
+//     );
+//     if (!response.ok) {
+//       throw new Error("Failed to fetch offers");
+//     }
+//     return await response.json();
+//   } catch (error) {
+//     console.error("Error fetching offers:", error);
+//     return [];
+//   }
+// }
+
+
 async function getOffers(): Promise<Offer[]> {
   try {
     const response = await fetch(
@@ -20,7 +36,22 @@ async function getOffers(): Promise<Offer[]> {
     if (!response.ok) {
       throw new Error("Failed to fetch offers");
     }
-    return await response.json();
+    const data = await response.json();
+    
+    // Log entire response
+    console.log("Full API Response:", data);
+    
+    // Log submissions for each offer
+    data.forEach((offer: Offer) => {
+      console.log(`\nSubmission details for ${offer.name} (ID: ${offer.id}):`, {
+        totalSubmissions: offer.submissions,
+        todaySubmissions: offer.submissions_today,
+        unpaidSubmissions: offer.unpaid_submissions,
+        isActive: offer.isActive
+      });
+    });
+
+    return data;
   } catch (error) {
     console.error("Error fetching offers:", error);
     return [];
