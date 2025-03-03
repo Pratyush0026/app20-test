@@ -41,15 +41,24 @@ interface Submission {
   reason: string;
 }
 
+interface ApiResponse {
+  data: Submission[];
+  total_pages: number;
+  current_page: string;
+  total_items: number;
+  has_next: boolean;
+  has_previous: boolean;
+}
+
 const ITEMS_PER_PAGE = 10;
 
 export default function OfferSubmissionsClient({ id }: { id: string }) {
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const [submissions, setSubmissions] = useState<Submission[]>([]);
+  const [totalPages, setTotalPages] = useState(1);
   // const [totalItems, setTotalItems] = useState(0);
   const [currentPage, setCurrentPage] = useState(1);
-  // const [isLoading, setIsLoading] = useState(true);
-  // const [error, setError] = useState<string | null>(null);
+  const [isLoading, setIsLoading] = useState(true);
   const [mediaUrl, setMediaUrl] = useState<string | null>(null);
   const [rejectionReason, setRejectionReason] = useState("");
   const [rejectionDialogOpen, setRejectionDialogOpen] = useState(false);
@@ -61,62 +70,46 @@ export default function OfferSubmissionsClient({ id }: { id: string }) {
     "all" | "pending" | "paid" | "rejected"
   >("all");
 
-  // useEffect(() => {
-  //   const fetchSubmissions = async () => {
-  //     try {
-  //       const response = await fetch(
-  //         `https://offer.app20.in/offer/offer-submissions/?id=${id}`
-  //       );
-  //       const data = await response.json();
-  //       setSubmissions(data);
-  //     } catch (error) {
-  //       console.error("Error fetching submissions:", error);
-  //     }
-  //   };
-
-  //   fetchSubmissions();
-  // }, [id]);
-
   useEffect(() => {
     const fetchSubmissions = async () => {
+      setIsLoading(true);
       try {
-        const response = await fetch(
-          `https://offer.app20.in/offer/offer-submissions/?id=${id}&limit=1000`
-        );
+        const statusParam = statusFilter !== "all" ? `&status=${statusFilter}` : "";
+        const url = `https://offer.app20.in/offer/offer-submissions/?id=${id}&page=${currentPage}&limit=${ITEMS_PER_PAGE}${statusParam}`;
+        
+        console.log("Fetching submissions with URL:", url);
+        
+        const response = await fetch(url);
 
         if (!response.ok) {
           throw new Error(`HTTP error! Status: ${response.status}`);
         }
 
-        const data = await response.json();
-
-        // Debugging logs
-        // console.log("API Response:", data);
-        // console.log(
-        //   "Total Entries Received:",
-        //   Array.isArray(data) ? data.length : "Not an array"
-        // );
-
-        setSubmissions(data);
+        const responseData: ApiResponse = await response.json();
+        console.log("API Response:", responseData);
+        
+        // Extract the data and pagination info
+        if (responseData && responseData.data && Array.isArray(responseData.data)) {
+          setSubmissions(responseData.data);
+          setTotalPages(responseData.total_pages);
+          // setTotalItems(responseData.total_items);
+        } else {
+          console.error("Unexpected data format:", responseData);
+          setSubmissions([]);
+        }
       } catch (error) {
         console.error("Error fetching submissions:", error);
+        setSubmissions([]);
+      } finally {
+        setIsLoading(false);
       }
     };
 
     fetchSubmissions();
-  }, [id]);
-
-  const filteredSubmissions = submissions.filter(
-    (sub) => statusFilter === "all" || sub.status === statusFilter
-  );
-
-  const totalPages = Math.ceil(filteredSubmissions.length / ITEMS_PER_PAGE);
-  const paginatedSubmissions = filteredSubmissions.slice(
-    (currentPage - 1) * ITEMS_PER_PAGE,
-    currentPage * ITEMS_PER_PAGE
-  );
+  }, [id, currentPage, statusFilter]);
 
   useEffect(() => {
+    // Reset to page 1 when filter changes
     setCurrentPage(1);
   }, [statusFilter]);
 
@@ -165,25 +158,29 @@ export default function OfferSubmissionsClient({ id }: { id: string }) {
         }
       }
 
-      setSubmissions(
-        submissions.map((sub) =>
-          Array.isArray(submissionId)
-            ? submissionId.includes(sub.id)
-              ? { ...sub, status: newStatus }
-              : sub
-            : sub.id === submissionId
-            ? { ...sub, status: newStatus }
-            : sub
-        )
-      );
+      // Refresh data after updating status
+      const statusParam = statusFilter !== "all" ? `&status=${statusFilter}` : "";
+      const refreshUrl = `https://offer.app20.in/offer/offer-submissions/?id=${id}&page=${currentPage}&limit=${ITEMS_PER_PAGE}${statusParam}`;
+      const refreshResponse = await fetch(refreshUrl);
+      if (refreshResponse.ok) {
+        const refreshData: ApiResponse = await refreshResponse.json();
+        if (refreshData && refreshData.data) {
+          setSubmissions(refreshData.data);
+        }
+      }
 
+      // Clear selected submissions that were updated
       setSelectedSubmissions(
         Array.isArray(submissionId)
           ? selectedSubmissions.filter((id) => !submissionId.includes(id))
           : selectedSubmissions.filter((id) => id !== submissionId)
       );
+      
+      // Show success message
+      alert(`Successfully ${newStatus === "paid" ? "approved" : "rejected"} submission(s)`);
     } catch (error) {
       console.error("Error updating submission status:", error);
+      alert(`Failed to ${newStatus === "paid" ? "approve" : "reject"} submission(s)`);
     }
   };
 
@@ -222,9 +219,8 @@ export default function OfferSubmissionsClient({ id }: { id: string }) {
     );
   };
 
-  // New function to handle select all functionality
   const handleSelectAll = () => {
-    const pendingSubmissions = paginatedSubmissions
+    const pendingSubmissions = submissions
       .filter((sub) => sub.status === "pending")
       .map((sub) => sub.id);
 
@@ -233,48 +229,92 @@ export default function OfferSubmissionsClient({ id }: { id: string }) {
     );
   };
 
-  // New function to handle CSV download
-  const handleDownloadCSV = () => {
-    const selectedData = submissions.filter((sub) =>
-      selectedSubmissions.includes(sub.id)
-    );
+  const handleDownloadCSV = async () => {
+    if (selectedSubmissions.length === 0) return;
 
-    if (selectedData.length === 0) return;
+    try {
+      // Use the submissions we already have from the current page
+      const selectedData = submissions.filter((sub) => 
+        selectedSubmissions.includes(sub.id)
+      );
+      
+      // If we're missing some selected submissions (they might be on other pages),
+      // we'll need to fetch them
+      const missingIds = selectedSubmissions.filter(
+        id => !selectedData.some(sub => sub.id === id)
+      );
+      
+      let completeData = [...selectedData];
+      
+      // If we have missing IDs, fetch all pages that might contain them
+      if (missingIds.length > 0) {
+        // Simple approach: just get all submissions in one go if possible
+        // This might not be efficient for very large datasets
+        try {
+          const allDataUrl = `https://offer.app20.in/offer/offer-submissions/?id=${id}&limit=1000`;
+          const response = await fetch(allDataUrl);
+          
+          if (response.ok) {
+            const allData: ApiResponse = await response.json();
+            if (allData && allData.data) {
+              const missingSubmissions = allData.data.filter(sub => 
+                missingIds.includes(sub.id)
+              );
+              completeData = [...completeData, ...missingSubmissions];
+            }
+          }
+        } catch (err) {
+          console.error("Error fetching additional submissions for CSV:", err);
+        }
+      }
+      
+      // Format and download CSV
+      const headers = [
+        "ID",
+        "Phone",
+        "UPI ID",
+        "Comment",
+        "Status",
+        "Reason",
+        "Created At",
+      ];
+      
+      const csvData = completeData.map((sub) => [
+        sub.id,
+        sub.phone,
+        sub.upi_id,
+        sub.comment,
+        sub.status,
+        sub.reason,
+        new Date(sub.createdAt).toLocaleString(),
+      ]);
 
-    const headers = [
-      "ID",
-      "Phone",
-      "UPI ID",
-      "Comment",
-      "Status",
-      "Reason",
-      "Created At",
-    ];
-    const csvData = selectedData.map((sub) => [
-      sub.id,
-      sub.phone,
-      sub.upi_id,
-      sub.comment,
-      sub.status,
-      sub.reason,
-      new Date(sub.createdAt).toLocaleString(),
-    ]);
+      const csvContent =
+        headers.join(",") + "\n" + csvData.map((row) => 
+          // Properly escape CSV values
+          row.map(value => 
+            typeof value === 'string' 
+              ? `"${value.replace(/"/g, '""')}"`
+              : value
+          ).join(",")
+        ).join("\n");
 
-    const csvContent =
-      headers.join(",") + "\n" + csvData.map((row) => row.join(",")).join("\n");
-
-    const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
-    const link = document.createElement("a");
-    const url = URL.createObjectURL(blob);
-    link.setAttribute("href", url);
-    link.setAttribute(
-      "download",
-      `submissions_${id}_${new Date().getTime()}.csv`
-    );
-    link.style.visibility = "hidden";
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
+      const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
+      const link = document.createElement("a");
+      const url = URL.createObjectURL(blob);
+      link.setAttribute("href", url);
+      link.setAttribute(
+        "download",
+        `submissions_${id}_${new Date().getTime()}.csv`
+      );
+      link.style.visibility = "hidden";
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+    } catch (error) {
+      console.error("Error generating CSV:", error);
+      alert("There was an error generating the CSV file.");
+    }
   };
 
   const isVideoFile = (url: string) => {
@@ -304,8 +344,7 @@ export default function OfferSubmissionsClient({ id }: { id: string }) {
           </Select>
           <Button onClick={handleSelectAll}>
             {selectedSubmissions.length ===
-            paginatedSubmissions.filter((sub) => sub.status === "pending")
-              .length
+            submissions.filter((sub) => sub.status === "pending").length
               ? "Deselect All"
               : "Select All"}
           </Button>
@@ -323,145 +362,219 @@ export default function OfferSubmissionsClient({ id }: { id: string }) {
           Mark Selected as Paid ({selectedSubmissions.length})
         </Button>
       </div>
-      <Table>
-        <TableHeader>
-          <TableRow>
-            <TableHead className="w-[50px]">Select</TableHead>
-            <TableHead>ID</TableHead>
-            <TableHead>Phone</TableHead>
-            <TableHead>UPI ID</TableHead>
-            <TableHead>Comment</TableHead>
-            <TableHead>Status</TableHead>
-            <TableHead>Reason</TableHead>
-            <TableHead>Created At</TableHead>
-            <TableHead>Actions</TableHead>
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          {paginatedSubmissions.map((submission) => (
-            <TableRow key={submission.id}>
-              <TableCell>
-                <Checkbox
-                  checked={selectedSubmissions.includes(submission.id)}
-                  onCheckedChange={() => handleSelectSubmission(submission.id)}
-                  disabled={submission.status !== "pending"}
-                />
-              </TableCell>
-              <TableCell>{submission.id}</TableCell>
-              <TableCell>{submission.phone}</TableCell>
-              <TableCell>{submission.upi_id}</TableCell>
-              <TableCell>{submission.comment}</TableCell>
-              <TableCell>{submission.status}</TableCell>
-              <TableCell>{submission.reason}</TableCell>
-              <TableCell>
-                {new Date(submission.createdAt).toLocaleString()}
-              </TableCell>
-              <TableCell>
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  onClick={() => setMediaUrl(submission.screenshot)}
-                >
-                  <Eye className="h-4 w-4" />
-                </Button>
-                {submission.status === "pending" && (
+      
+      {isLoading ? (
+        <div className="flex justify-center items-center h-40">
+          <p>Loading submissions...</p>
+        </div>
+      ) : (
+        <>
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead className="w-[50px]">Select</TableHead>
+                <TableHead>ID</TableHead>
+                <TableHead>Phone</TableHead>
+                <TableHead>UPI ID</TableHead>
+                <TableHead>Comment</TableHead>
+                <TableHead>Status</TableHead>
+                <TableHead>Reason</TableHead>
+                <TableHead>Created At</TableHead>
+                <TableHead>Actions</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {submissions.length === 0 ? (
+                <TableRow>
+                  <TableCell colSpan={9} className="text-center py-4">
+                    No submissions found
+                  </TableCell>
+                </TableRow>
+              ) : (
+                submissions.map((submission) => (
+                  <TableRow key={submission.id}>
+                    <TableCell>
+                      <Checkbox
+                        checked={selectedSubmissions.includes(submission.id)}
+                        onCheckedChange={() => handleSelectSubmission(submission.id)}
+                        disabled={submission.status !== "pending"}
+                      />
+                    </TableCell>
+                    <TableCell>{submission.id}</TableCell>
+                    <TableCell>{submission.phone}</TableCell>
+                    <TableCell>{submission.upi_id}</TableCell>
+                    <TableCell>{submission.comment}</TableCell>
+                    <TableCell>{submission.status}</TableCell>
+                    <TableCell>{submission.reason}</TableCell>
+                    <TableCell>
+                      {new Date(submission.createdAt).toLocaleString()}
+                    </TableCell>
+                    <TableCell>
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        onClick={() => setMediaUrl(submission.screenshot)}
+                      >
+                        <Eye className="h-4 w-4" />
+                      </Button>
+                      {submission.status === "pending" && (
+                        <>
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            onClick={() => handleStatusChange(submission.id, "paid")}
+                          >
+                            <Check className="h-4 w-4 text-green-500" />
+                          </Button>
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            onClick={() =>
+                              handleStatusChange(submission.id, "rejected")
+                            }
+                          >
+                            <X className="h-4 w-4 text-red-500" />
+                          </Button>
+                        </>
+                      )}
+                    </TableCell>
+                  </TableRow>
+                ))
+              )}
+            </TableBody>
+          </Table>
+          
+          <div className="flex justify-between items-center mt-4">
+            <Button
+              onClick={() => setCurrentPage((prev) => Math.max(prev - 1, 1))}
+              disabled={currentPage === 1 || isLoading}
+            >
+              Previous
+            </Button>
+            <div className="flex items-center gap-2">
+              <span>
+                Page {currentPage} of {totalPages}
+              </span>
+              {/* Page number selector */}
+              <div className="flex gap-1">
+                {/* Show first page button if not visible in the current range */}
+                {currentPage > 3 && (
                   <>
                     <Button
-                      variant="ghost"
-                      size="icon"
-                      onClick={() => handleStatusChange(submission.id, "paid")}
+                      variant="outline"
+                      size="sm"
+                      className="w-8 h-8 p-0"
+                      onClick={() => setCurrentPage(1)}
                     >
-                      <Check className="h-4 w-4 text-green-500" />
+                      1
                     </Button>
+                    {currentPage > 4 && (
+                      <span className="flex items-center px-1">...</span>
+                    )}
+                  </>
+                )}
+                
+                {/* Generate page buttons */}
+                {Array.from({ length: Math.min(5, totalPages) }, (_, i) => {
+                  // Show pages around current page
+                  let pageNum = currentPage - 2 + i;
+                  
+                  // Adjust if we're at the beginning
+                  if (currentPage < 3) {
+                    pageNum = i + 1;
+                  }
+                  
+                  // Adjust if we're at the end
+                  if (currentPage > totalPages - 2) {
+                    pageNum = totalPages - 4 + i;
+                    if (pageNum <= 0) pageNum = i + 1;
+                  }
+                  
+                  // Only show valid page numbers
+                  if (pageNum > 0 && pageNum <= totalPages) {
+                    return (
+                      <Button
+                        key={pageNum}
+                        variant={pageNum === currentPage ? "default" : "outline"}
+                        size="sm"
+                        className="w-8 h-8 p-0"
+                        onClick={() => setCurrentPage(pageNum)}
+                      >
+                        {pageNum}
+                      </Button>
+                    );
+                  }
+                  return null;
+                })}
+                
+                {/* Show last page button if not visible in the current range */}
+                {currentPage < totalPages - 2 && (
+                  <>
+                    {currentPage < totalPages - 3 && (
+                      <span className="flex items-center px-1">...</span>
+                    )}
                     <Button
-                      variant="ghost"
-                      size="icon"
-                      onClick={() =>
-                        handleStatusChange(submission.id, "rejected")
-                      }
+                      variant="outline"
+                      size="sm"
+                      className="w-8 h-8 p-0"
+                      onClick={() => setCurrentPage(totalPages)}
                     >
-                      <X className="h-4 w-4 text-red-500" />
+                      {totalPages}
                     </Button>
                   </>
                 )}
-              </TableCell>
-            </TableRow>
-          ))}
-        </TableBody>
-      </Table>
-      <div className="flex justify-between items-center mt-4">
-        <Button
-          onClick={() => setCurrentPage((prev) => Math.max(prev - 1, 1))}
-          disabled={currentPage === 1}
-        >
-          Previous
-        </Button>
-        <span>
-          Page {currentPage} of {totalPages}
-        </span>
-        <Button
-          onClick={() =>
-            setCurrentPage((prev) => Math.min(prev + 1, totalPages))
-          }
-          disabled={currentPage === totalPages}
-        >
-          Next
-        </Button>
-      </div>
+              </div>
+            </div>
+            <Button
+              onClick={() =>
+                setCurrentPage((prev) => Math.min(prev + 1, totalPages))
+              }
+              disabled={currentPage === totalPages || isLoading}
+            >
+              Next
+            </Button>
+          </div>
+        </>
+      )}
+
       <Dialog open={mediaUrl !== null} onOpenChange={() => setMediaUrl(null)}>
         <DialogContent>
           <DialogHeader>
             <DialogTitle>Submission Media</DialogTitle>
           </DialogHeader>
-          {/* {mediaUrl &&
-            (isVideoFile(mediaUrl) ? (
-              <video controls className="w-full">
-                <source src={mediaUrl} type="video/mp4" />
-                Your browser does not support the video tag.
-              </video>
+          {mediaUrl && (
+            isVideoFile(mediaUrl) ? (
+              <div className="w-full flex flex-col items-center">
+                <video
+                  ref={videoRef}
+                  controls
+                  className="max-w-full max-h-[80vh] object-contain mx-auto"
+                >
+                  <source src={mediaUrl} type="video/mp4" />
+                  Your browser does not support the video tag.
+                </video>
+
+                {/* Video Controls */}
+                <div className="flex justify-center gap-4 mt-2">
+                  <button onClick={() => videoRef.current?.play()}>▶ Play</button>
+                  <button onClick={() => videoRef.current?.pause()}>⏸ Pause</button>
+                  <button onClick={() => (videoRef.current!.playbackRate = 1)}>1x</button>
+                  <button onClick={() => (videoRef.current!.playbackRate = 1.5)}>1.5x</button>
+                  <button onClick={() => (videoRef.current!.playbackRate = 2)}>2x</button>
+                </div>
+              </div>
             ) : (
-              // <img src={mediaUrl} alt="Submission" className="w-full" />
-              <img
-                src={mediaUrl}
-                alt="Submission"
-                className="max-w-full max-h-[80vh] object-contain mx-auto"
-              />
-            ))} */}
-
-{mediaUrl && (
-        isVideoFile(mediaUrl) ? (
-          <div className="w-full flex flex-col items-center">
-            <video
-              ref={videoRef}
-              controls
-              className="max-w-full max-h-[80vh] object-contain mx-auto"
-            >
-              <source src={mediaUrl} type="video/mp4" />
-              Your browser does not support the video tag.
-            </video>
-
-            {/* Video Controls */}
-            <div className="flex justify-center gap-4 mt-2">
-              <button onClick={() => videoRef.current?.play()}>▶ Play</button>
-              <button onClick={() => videoRef.current?.pause()}>⏸ Pause</button>
-              <button onClick={() => (videoRef.current!.playbackRate = 1)}>1x</button>
-              <button onClick={() => (videoRef.current!.playbackRate = 1.5)}>1.5x</button>
-              <button onClick={() => (videoRef.current!.playbackRate = 2)}>2x</button>
-            </div>
-          </div>
-        ) : (
-          <div className="flex justify-center">
-            <Image
-              src={mediaUrl}
-              alt="Submission"
-              width={800} 
-              height={600} 
-              className="max-w-full max-h-[80vh] object-contain mx-auto"
-            />
-          </div>
-        )
-      )}
-
+              <div className="flex justify-center">
+                <Image
+                  src={mediaUrl}
+                  alt="Submission"
+                  width={800} 
+                  height={600} 
+                  className="max-w-full max-h-[80vh] object-contain mx-auto"
+                />
+              </div>
+            )
+          )}
         </DialogContent>
       </Dialog>
 
