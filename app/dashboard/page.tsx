@@ -50,7 +50,7 @@ async function getOffers(): Promise<Offer[]> {
     //     isActive: offer.isActive
     //   });
     // });
-    console.log('hello world')
+    console.log('hello app20')
 
     return data;
   } catch (error) {
