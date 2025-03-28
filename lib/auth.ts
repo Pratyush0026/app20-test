@@ -1,64 +1,39 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
-
-export interface AuthContextType {
-  user: string | null; 
-  loading: boolean;
+export function isLoggedIn(): boolean {
+  if (typeof window === "undefined") return false;
+  return !!localStorage.getItem("authToken");
 }
 
-export function useAuth(): AuthContextType {
-  const [user, setUser] = useState<string | null>(null);
-  const [loading, setLoading] = useState(true);
-  const router = useRouter();
-
-  useEffect(() => {
-    const token = localStorage.getItem("accessToken");
-
-    if (!token) {
-      setLoading(false);
-      router.push("/login");
-      return;
-    }
-
-    async function verifyToken() {
-      try {
-        const response = await fetch("https://offer.app20.in/api/verify-token/", {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            Authorization: `Bearer ${token}`,
-          },
-          body: JSON.stringify({ token }),
-        });
-
-        if (!response.ok) throw new Error("Invalid token");
-
-        const data = await response.json();
-        setUser(data.user); 
-      } catch {
-        localStorage.removeItem("authToken");
-        router.push("/login");
-      } finally {
-        setLoading(false);
-      }
-    }
-
-    verifyToken();
-  }, [router]);
-
-  return { user, loading };
+export function getAuthToken(): string | null {
+  if (typeof window === "undefined") return null;
+  return localStorage.getItem("authToken");
 }
 
-export function login(username: string, password: string) {
-  if (username === "admin" && password === "password") {
-    localStorage.setItem("authToken", "mock-jwt-token");
+export async function login(phone_number: string, password: string): Promise<boolean> {
+  try {
+    const response = await fetch("https://offer.app20.in/api/login/", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ phone_number, password }),
+    });
+
+    if (!response.ok) {
+      return false;
+    }
+
+    const data = await response.json();
+    localStorage.setItem("authToken", data.access);
     return true;
+  } catch (error) {
+    console.error("Login error:", error);
+    return false;
   }
-  return false;
 }
 
-export function logout() {
+export function logout(): void {
+  if (typeof window === "undefined") return;
   localStorage.removeItem("authToken");
 }
