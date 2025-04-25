@@ -38,6 +38,7 @@ interface Submission {
   status: "pending" | "paid" | "rejected";
   createdAt: string;
   screenshot: string;
+  rep:boolean;
   reason: string;
 }
 
@@ -273,7 +274,8 @@ export default function OfferSubmissionsClient({ id }: { id: string }) {
         "ID",
         "Phone",
         "UPI ID",
-        "Comment",
+        // "Comment",
+        "rep",
         "Status",
         "Reason",
         "Created At",
@@ -283,7 +285,8 @@ export default function OfferSubmissionsClient({ id }: { id: string }) {
         sub.id,
         sub.phone,
         sub.upi_id,
-        sub.comment,
+        // sub.comment,
+        sub.rep,
         sub.status,
         sub.reason,
         new Date(sub.createdAt).toLocaleString(),
@@ -376,7 +379,8 @@ export default function OfferSubmissionsClient({ id }: { id: string }) {
                 <TableHead>ID</TableHead>
                 <TableHead>Phone</TableHead>
                 <TableHead>UPI ID</TableHead>
-                <TableHead>Comment</TableHead>
+                {/* <TableHead>Comment</TableHead> */}
+                <TableHead>Rep</TableHead>
                 <TableHead>Status</TableHead>
                 <TableHead>Reason</TableHead>
                 <TableHead>Created At</TableHead>
@@ -403,7 +407,9 @@ export default function OfferSubmissionsClient({ id }: { id: string }) {
                     <TableCell>{submission.id}</TableCell>
                     <TableCell>{submission.phone}</TableCell>
                     <TableCell>{submission.upi_id}</TableCell>
-                    <TableCell>{submission.comment}</TableCell>
+                    {/* <TableCell>{submission.comment}</TableCell> */}
+                    {/* <TableCell>{submission.rep}</TableCell> */}
+                    <TableCell>{submission.rep.toString()}</TableCell>
                     <TableCell>{submission.status}</TableCell>
                     <TableCell>{submission.reason}</TableCell>
                     <TableCell>

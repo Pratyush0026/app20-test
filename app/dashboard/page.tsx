@@ -12,26 +12,14 @@ interface Offer {
   isActive: boolean;
 }
 
-// async function getOffers(): Promise<Offer[]> {
-//   try {
-//     const response = await fetch(
-//       "https://offer.app20.in/offer/list-all-offers/"
-//     );
-//     if (!response.ok) {
-//       throw new Error("Failed to fetch offers");
-//     }
-//     return await response.json();
-//   } catch (error) {
-//     console.error("Error fetching offers:", error);
-//     return [];
-//   }
-// }
+
 
 
 async function getOffers(): Promise<Offer[]> {
   try {
     const response = await fetch(
       "https://offer.app20.in/offer/list-all-offers/"
+      
     );
     if (!response.ok) {
       throw new Error("Failed to fetch offers");
