@@ -26,7 +26,7 @@ async function getOffers(): Promise<Offer[]> {
     }
     const data = await response.json();
     
-    // Log entire response
+    // Log entire response on server side 
     // console.log("Full API Response:", data);
     
     // Log submissions for each offer
