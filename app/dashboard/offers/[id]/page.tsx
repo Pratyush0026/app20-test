@@ -48,7 +48,7 @@
 // export default function Page({ params }) {
 //   return <OfferSubmissionsClient id={params.id} />;
 // }
-// new offer added
+// new offer added 2
 
 
 import OfferSubmissionsClient from "./OfferSubmissionsClient";
