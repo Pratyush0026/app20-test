@@ -178,7 +178,7 @@ export default function OfferSubmissionsClient({ id }: { id: string }) {
       );
       
       // Show success message
-      alert(`Successfully ${newStatus === "paid" ? "approved" : "rejected"} submission(s)`);
+      // alert(`Successfully ${newStatus === "paid" ? "approved" : "rejected"} submission(s)`);
     } catch (error) {
       console.error("Error updating submission status:", error);
       alert(`Failed to ${newStatus === "paid" ? "approve" : "reject"} submission(s)`);
@@ -324,6 +324,99 @@ export default function OfferSubmissionsClient({ id }: { id: string }) {
     return /\.(mp4|webm|ogg)$/i.test(url);
   };
 
+  // Fixed pagination logic
+  const getPageNumbers = () => {
+    const pageNumbers = [];
+    const maxVisiblePages = 5;
+    
+    if (totalPages <= maxVisiblePages) {
+      // Show all pages if total pages is less than or equal to maxVisiblePages
+      for (let i = 1; i <= totalPages; i++) {
+        pageNumbers.push(i);
+      }
+    } else {
+      // Calculate start and end of visible range
+      let startPage = Math.max(1, currentPage - Math.floor(maxVisiblePages / 2));
+      let endPage = Math.min(totalPages, startPage + maxVisiblePages - 1);
+      
+      // Adjust if we're at the end
+      if (endPage - startPage + 1 < maxVisiblePages) {
+        startPage = Math.max(1, endPage - maxVisiblePages + 1);
+      }
+      
+      // Add pages to the array
+      for (let i = startPage; i <= endPage; i++) {
+        pageNumbers.push(i);
+      }
+    }
+    
+    return pageNumbers;
+  };
+
+  const renderPagination = () => {
+    const pageNumbers = getPageNumbers();
+    const showFirstPage = pageNumbers[0] > 1;
+    const showLastPage = pageNumbers[pageNumbers.length - 1] < totalPages;
+    const showFirstEllipsis = pageNumbers[0] > 2;
+    const showLastEllipsis = pageNumbers[pageNumbers.length - 1] < totalPages - 1;
+
+    return (
+      <div className="flex items-center gap-2">
+        <span>
+          Page {currentPage} of {totalPages}
+        </span>
+        <div className="flex gap-1">
+          {/* First page */}
+          {showFirstPage && (
+            <>
+              <Button
+                variant={1 === currentPage ? "default" : "outline"}
+                size="sm"
+                className="w-8 h-8 p-0"
+                onClick={() => setCurrentPage(1)}
+              >
+                1
+              </Button>
+              {showFirstEllipsis && (
+                <span className="flex items-center px-1">...</span>
+              )}
+            </>
+          )}
+          
+          {/* Page numbers */}
+          {pageNumbers.map((pageNum) => (
+            <Button
+              key={pageNum}
+              variant={pageNum === currentPage ? "default" : "outline"}
+              size="sm"
+              className="w-8 h-8 p-0"
+              onClick={() => setCurrentPage(pageNum)}
+            >
+              {pageNum}
+            </Button>
+          ))}
+          
+          {/* Last page */}
+          {showLastPage && (
+            <>
+              {showLastEllipsis && (
+                <span className="flex items-center px-1">...</span>
+              )}
+              <Button
+                variant={totalPages === currentPage ? "default" : "outline"}
+                size="sm"
+                className="w-8 h-8 p-0"
+                onClick={() => setCurrentPage(totalPages)}
+              >
+                {totalPages}
+              </Button>
+            </>
+          )}
+        </div>
+      </div>
+    );
+  };
+
   return (
     <div>
       <h1 className="text-2xl font-bold mb-6">Submissions for Offer {id}</h1>
@@ -457,80 +550,7 @@ export default function OfferSubmissionsClient({ id }: { id: string }) {
             >
               Previous
             </Button>
-            <div className="flex items-center gap-2">
-              <span>
-                Page {currentPage} of {totalPages}
-              </span>
-              {/* Page number selector */}
-              <div className="flex gap-1">
-                {/* Show first page button if not visible in the current range */}
-                {currentPage > 3 && (
-                  <>
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      className="w-8 h-8 p-0"
-                      onClick={() => setCurrentPage(1)}
-                    >
-                      1
-                    </Button>
-                    {currentPage > 4 && (
-                      <span className="flex items-center px-1">...</span>
-                    )}
-                  </>
-                )}
-                
-                {/* Generate page buttons */}
-                {Array.from({ length: Math.min(5, totalPages) }, (_, i) => {
-                  // Show pages around current page
-                  let pageNum = currentPage - 2 + i;
-                  
-                  // Adjust if we're at the beginning
-                  if (currentPage < 3) {
-                    pageNum = i + 1;
-                  }
-                  
-                  // Adjust if we're at the end
-                  if (currentPage > totalPages - 2) {
-                    pageNum = totalPages - 4 + i;
-                    if (pageNum <= 0) pageNum = i + 1;
-                  }
-                  
-                  // Only show valid page numbers
-                  if (pageNum > 0 && pageNum <= totalPages) {
-                    return (
-                      <Button
-                        key={pageNum}
-                        variant={pageNum === currentPage ? "default" : "outline"}
-                        size="sm"
-                        className="w-8 h-8 p-0"
-                        onClick={() => setCurrentPage(pageNum)}
-                      >
-                        {pageNum}
-                      </Button>
-                    );
-                  }
-                  return null;
-                })}
-                
-                {/* Show last page button if not visible in the current range */}
-                {currentPage < totalPages - 2 && (
-                  <>
-                    {currentPage < totalPages - 3 && (
-                      <span className="flex items-center px-1">...</span>
-                    )}
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      className="w-8 h-8 p-0"
-                      onClick={() => setCurrentPage(totalPages)}
-                    >
-                      {totalPages}
-                    </Button>
-                  </>
-                )}
-              </div>
-            </div>
+            {renderPagination()}
             <Button
               onClick={() =>
                 setCurrentPage((prev) => Math.min(prev + 1, totalPages))
