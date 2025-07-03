@@ -336,13 +336,14 @@ export default function OfferSubmissionsClient({ id }: { id: string }) {
       }
     } else {
       // Calculate start and end of visible range
-      let startPage = Math.max(1, currentPage - Math.floor(maxVisiblePages / 2));
-      let endPage = Math.min(totalPages, startPage + maxVisiblePages - 1);
-      
-      // Adjust if we're at the end
-      if (endPage - startPage + 1 < maxVisiblePages) {
-        startPage = Math.max(1, endPage - maxVisiblePages + 1);
-      }
+     // Calculate start and end of visible range
+let startPage = Math.max(1, currentPage - Math.floor(maxVisiblePages / 2));
+const endPage = Math.min(totalPages, startPage + maxVisiblePages - 1);
+
+// Adjust if we're at the end
+if (endPage - startPage + 1 < maxVisiblePages) {
+  startPage = Math.max(1, endPage - maxVisiblePages + 1);
+}
       
       // Add pages to the array
       for (let i = startPage; i <= endPage; i++) {
