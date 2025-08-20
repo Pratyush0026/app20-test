@@ -114,19 +114,19 @@ export default function RootLayout({
   useEffect(() => {
     // Check authentication first
     const isUserLoggedIn = isLoggedIn();
-    
+
     // Redirect to login if not authenticated and trying to access protected route
     if (!isUserLoggedIn && pathname.startsWith('/dashboard')) {
       router.replace("/login");
       return;
     }
-    
+
     // Redirect to /dashboard if authenticated user visits / or /login
     if (isUserLoggedIn && (pathname === "/" || pathname === "/login")) {
       router.replace("/dashboard");
       return;
     }
-    
+
     // Redirect to login if unauthenticated user visits /
     if (!isUserLoggedIn && pathname === "/") {
       router.replace("/login");
@@ -146,7 +146,7 @@ export default function RootLayout({
     <html lang="en">
       <body className={inter.className}>
         {showHeader && (
-          <header className="p-4 bg-gray-100">
+          <header className="p-4 bg-gray-100 absolute top-3 right-5">
             <Button onClick={handleLogout}>Logout</Button>
           </header>
         )}

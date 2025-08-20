@@ -19,16 +19,16 @@ async function getOffers(): Promise<Offer[]> {
   try {
     const response = await fetch(
       "https://offer.app20.in/offer/list-all-offers/"
-      
+
     );
     if (!response.ok) {
       throw new Error("Failed to fetch offers");
     }
     const data = await response.json();
-    
+
     // Log entire response on server side 
     // console.log("Full API Response:", data);
-    
+
     // Log submissions for each offer
     // data.forEach((offer: Offer) => {
     //   console.log(`\nSubmission details for ${offer.name} (ID: ${offer.id}):`, {

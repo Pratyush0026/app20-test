@@ -38,7 +38,7 @@ interface Submission {
   status: "pending" | "paid" | "rejected";
   createdAt: string;
   screenshot: string;
-  rep:boolean;
+  rep: boolean;
   reason: string;
 }
 
@@ -51,7 +51,7 @@ interface ApiResponse {
   has_previous: boolean;
 }
 
-const ITEMS_PER_PAGE = 10;
+const ITEMS_PER_PAGE = 50;
 
 export default function OfferSubmissionsClient({ id }: { id: string }) {
   const videoRef = useRef<HTMLVideoElement | null>(null);
@@ -61,6 +61,14 @@ export default function OfferSubmissionsClient({ id }: { id: string }) {
   const [currentPage, setCurrentPage] = useState(1);
   const [isLoading, setIsLoading] = useState(true);
   const [mediaUrl, setMediaUrl] = useState<string | null>(null);
+  const [rejectionOptions] = useState([
+    "Wrong App",
+    "No content posted",
+    "Low rating",
+    "Incorrect content posted",
+    "Cropped Screenshot"
+  ]);
+  const [showDropdown, setShowDropdown] = useState(false);
   const [rejectionReason, setRejectionReason] = useState("");
   const [rejectionDialogOpen, setRejectionDialogOpen] = useState(false);
   const [submissionToReject, setSubmissionToReject] = useState<number | null>(
@@ -77,9 +85,9 @@ export default function OfferSubmissionsClient({ id }: { id: string }) {
       try {
         const statusParam = statusFilter !== "all" ? `&status=${statusFilter}` : "";
         const url = `https://offer.app20.in/offer/offer-submissions/?id=${id}&page=${currentPage}&limit=${ITEMS_PER_PAGE}${statusParam}`;
-        
+
         console.log("Fetching submissions with URL:", url);
-        
+
         const response = await fetch(url);
 
         if (!response.ok) {
@@ -88,7 +96,7 @@ export default function OfferSubmissionsClient({ id }: { id: string }) {
 
         const responseData: ApiResponse = await response.json();
         console.log("API Response:", responseData);
-        
+
         // Extract the data and pagination info
         if (responseData && responseData.data && Array.isArray(responseData.data)) {
           setSubmissions(responseData.data);
@@ -176,7 +184,7 @@ export default function OfferSubmissionsClient({ id }: { id: string }) {
           ? selectedSubmissions.filter((id) => !submissionId.includes(id))
           : selectedSubmissions.filter((id) => id !== submissionId)
       );
-      
+
       // Show success message
       // alert(`Successfully ${newStatus === "paid" ? "approved" : "rejected"} submission(s)`);
     } catch (error) {
@@ -208,6 +216,7 @@ export default function OfferSubmissionsClient({ id }: { id: string }) {
       updateSubmissionStatus(submissionToReject, "rejected", rejectionReason);
       setRejectionDialogOpen(false);
       setRejectionReason("");
+      setShowDropdown(false);
       setSubmissionToReject(null);
     }
   };
@@ -235,18 +244,18 @@ export default function OfferSubmissionsClient({ id }: { id: string }) {
 
     try {
       // Use the submissions we already have from the current page
-      const selectedData = submissions.filter((sub) => 
+      const selectedData = submissions.filter((sub) =>
         selectedSubmissions.includes(sub.id)
       );
-      
+
       // If we're missing some selected submissions (they might be on other pages),
       // we'll need to fetch them
       const missingIds = selectedSubmissions.filter(
         id => !selectedData.some(sub => sub.id === id)
       );
-      
+
       let completeData = [...selectedData];
-      
+
       // If we have missing IDs, fetch all pages that might contain them
       if (missingIds.length > 0) {
         // Simple approach: just get all submissions in one go if possible
@@ -254,11 +263,11 @@ export default function OfferSubmissionsClient({ id }: { id: string }) {
         try {
           const allDataUrl = `https://offer.app20.in/offer/offer-submissions/?id=${id}&limit=1000`;
           const response = await fetch(allDataUrl);
-          
+
           if (response.ok) {
             const allData: ApiResponse = await response.json();
             if (allData && allData.data) {
-              const missingSubmissions = allData.data.filter(sub => 
+              const missingSubmissions = allData.data.filter(sub =>
                 missingIds.includes(sub.id)
               );
               completeData = [...completeData, ...missingSubmissions];
@@ -268,7 +277,7 @@ export default function OfferSubmissionsClient({ id }: { id: string }) {
           console.error("Error fetching additional submissions for CSV:", err);
         }
       }
-      
+
       // Format and download CSV
       const headers = [
         "ID",
@@ -280,7 +289,7 @@ export default function OfferSubmissionsClient({ id }: { id: string }) {
         "Reason",
         "Created At",
       ];
-      
+
       const csvData = completeData.map((sub) => [
         sub.id,
         sub.phone,
@@ -293,10 +302,10 @@ export default function OfferSubmissionsClient({ id }: { id: string }) {
       ]);
 
       const csvContent =
-        headers.join(",") + "\n" + csvData.map((row) => 
+        headers.join(",") + "\n" + csvData.map((row) =>
           // Properly escape CSV values
-          row.map(value => 
-            typeof value === 'string' 
+          row.map(value =>
+            typeof value === 'string'
               ? `"${value.replace(/"/g, '""')}"`
               : value
           ).join(",")
@@ -328,7 +337,7 @@ export default function OfferSubmissionsClient({ id }: { id: string }) {
   const getPageNumbers = () => {
     const pageNumbers = [];
     const maxVisiblePages = 5;
-    
+
     if (totalPages <= maxVisiblePages) {
       // Show all pages if total pages is less than or equal to maxVisiblePages
       for (let i = 1; i <= totalPages; i++) {
@@ -336,21 +345,21 @@ export default function OfferSubmissionsClient({ id }: { id: string }) {
       }
     } else {
       // Calculate start and end of visible range
-     // Calculate start and end of visible range
-let startPage = Math.max(1, currentPage - Math.floor(maxVisiblePages / 2));
-const endPage = Math.min(totalPages, startPage + maxVisiblePages - 1);
+      // Calculate start and end of visible range
+      let startPage = Math.max(1, currentPage - Math.floor(maxVisiblePages / 2));
+      const endPage = Math.min(totalPages, startPage + maxVisiblePages - 1);
 
-// Adjust if we're at the end
-if (endPage - startPage + 1 < maxVisiblePages) {
-  startPage = Math.max(1, endPage - maxVisiblePages + 1);
-}
-      
+      // Adjust if we're at the end
+      if (endPage - startPage + 1 < maxVisiblePages) {
+        startPage = Math.max(1, endPage - maxVisiblePages + 1);
+      }
+
       // Add pages to the array
       for (let i = startPage; i <= endPage; i++) {
         pageNumbers.push(i);
       }
     }
-    
+
     return pageNumbers;
   };
 
@@ -383,7 +392,7 @@ if (endPage - startPage + 1 < maxVisiblePages) {
               )}
             </>
           )}
-          
+
           {/* Page numbers */}
           {pageNumbers.map((pageNum) => (
             <Button
@@ -396,7 +405,7 @@ if (endPage - startPage + 1 < maxVisiblePages) {
               {pageNum}
             </Button>
           ))}
-          
+
           {/* Last page */}
           {showLastPage && (
             <>
@@ -416,6 +425,15 @@ if (endPage - startPage + 1 < maxVisiblePages) {
         </div>
       </div>
     );
+  };
+  const filteredOptions = rejectionOptions.filter(option =>
+    option.toLowerCase().includes(rejectionReason.toLowerCase()) &&
+    option.toLowerCase() !== rejectionReason.toLowerCase()
+  );
+
+  const handleOptionSelect = (option: string) => {
+    setRejectionReason(option);
+    setShowDropdown(false);
   };
 
   return (
@@ -441,7 +459,7 @@ if (endPage - startPage + 1 < maxVisiblePages) {
           </Select>
           <Button onClick={handleSelectAll}>
             {selectedSubmissions.length ===
-            submissions.filter((sub) => sub.status === "pending").length
+              submissions.filter((sub) => sub.status === "pending").length
               ? "Deselect All"
               : "Select All"}
           </Button>
@@ -459,7 +477,7 @@ if (endPage - startPage + 1 < maxVisiblePages) {
           Mark Selected as Paid ({selectedSubmissions.length})
         </Button>
       </div>
-      
+
       {isLoading ? (
         <div className="flex justify-center items-center h-40">
           <p>Loading submissions...</p>
@@ -543,7 +561,7 @@ if (endPage - startPage + 1 < maxVisiblePages) {
               )}
             </TableBody>
           </Table>
-          
+
           <div className="flex justify-between items-center mt-4">
             <Button
               onClick={() => setCurrentPage((prev) => Math.max(prev - 1, 1))}
@@ -595,8 +613,8 @@ if (endPage - startPage + 1 < maxVisiblePages) {
                 <Image
                   src={mediaUrl}
                   alt="Submission"
-                  width={800} 
-                  height={600} 
+                  width={800}
+                  height={600}
                   className="max-w-full max-h-[80vh] object-contain mx-auto"
                 />
               </div>
@@ -613,15 +631,45 @@ if (endPage - startPage + 1 < maxVisiblePages) {
               Please provide a reason for rejecting this submission.
             </DialogDescription>
           </DialogHeader>
-          <Input
-            value={rejectionReason}
-            onChange={(e) => setRejectionReason(e.target.value)}
-            placeholder="Reason for rejection"
-          />
+          <div className="relative">
+            <Input
+              value={rejectionReason}
+              onChange={(e) => {
+                setRejectionReason(e.target.value);
+                setShowDropdown(true);
+              }}
+              onFocus={() => setShowDropdown(true)}
+              onBlur={() => {
+                setTimeout(() => setShowDropdown(false), 200);
+              }}
+              placeholder="Type reason or select from suggestions..."
+            />
+
+            {showDropdown && filteredOptions.length > 0 && (
+              <div className="absolute z-50 w-full mt-1 bg-white border border-gray-300 rounded-md shadow-lg max-h-48 overflow-auto">
+                {filteredOptions.map((option, index) => (
+                  <div
+                    key={index}
+                    className="px-3 py-2 hover:bg-gray-100 cursor-pointer border-b border-gray-50 last:border-b-0 text-sm"
+                    onMouseDown={(e) => {
+                      e.preventDefault();
+                      handleOptionSelect(option);
+                    }}
+                  >
+                    {option}
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
           <DialogFooter>
             <Button
               variant="outline"
-              onClick={() => setRejectionDialogOpen(false)}
+              onClick={() => {
+                setRejectionDialogOpen(false);
+                setRejectionReason("");
+                setShowDropdown(false);
+              }}
             >
               Cancel
             </Button>
