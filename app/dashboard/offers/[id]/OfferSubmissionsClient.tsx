@@ -27,7 +27,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Check, X, Eye } from "lucide-react";
+import { Check, X, Eye, Loader2 } from "lucide-react";
 import Image from "next/image";
 
 interface Submission {
@@ -60,6 +60,7 @@ export default function OfferSubmissionsClient({ id }: { id: string }) {
   // const [totalItems, setTotalItems] = useState(0);
   const [currentPage, setCurrentPage] = useState(1);
   const [isLoading, setIsLoading] = useState(true);
+  const [loadingSubmissions, setLoadingSubmissions] = useState<Set<number>>(new Set());
   const [mediaUrl, setMediaUrl] = useState<string | null>(null);
   const [rejectionOptions] = useState([
     "Wrong App",
@@ -128,6 +129,11 @@ export default function OfferSubmissionsClient({ id }: { id: string }) {
     reason?: string
   ) => {
     try {
+      // Add loading state for single submission
+      if (typeof submissionId === 'number') {
+        setLoadingSubmissions(prev => new Set(prev).add(submissionId));
+      }
+
       if (newStatus === "paid") {
         const response = await fetch(
           "https://offer.app20.in/offer/update-task-status/",
@@ -190,6 +196,15 @@ export default function OfferSubmissionsClient({ id }: { id: string }) {
     } catch (error) {
       console.error("Error updating submission status:", error);
       alert(`Failed to ${newStatus === "paid" ? "approve" : "reject"} submission(s)`);
+    } finally {
+      // Remove loading state
+      if (typeof submissionId === 'number') {
+        setLoadingSubmissions(prev => {
+          const newSet = new Set(prev);
+          newSet.delete(submissionId);
+          return newSet;
+        });
+      }
     }
   };
 
@@ -537,22 +552,34 @@ export default function OfferSubmissionsClient({ id }: { id: string }) {
                       </Button>
                       {submission.status === "pending" && (
                         <>
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            onClick={() => handleStatusChange(submission.id, "paid")}
-                          >
-                            <Check className="h-4 w-4 text-green-500" />
-                          </Button>
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            onClick={() =>
-                              handleStatusChange(submission.id, "rejected")
-                            }
-                          >
-                            <X className="h-4 w-4 text-red-500" />
-                          </Button>
+                          {loadingSubmissions.has(submission.id) ? (
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              disabled
+                            >
+                              <Loader2 className="h-4 w-4 animate-spin" />
+                            </Button>
+                          ) : (
+                            <>
+                              <Button
+                                variant="ghost"
+                                size="icon"
+                                onClick={() => handleStatusChange(submission.id, "paid")}
+                              >
+                                <Check className="h-4 w-4 text-green-500" />
+                              </Button>
+                              <Button
+                                variant="ghost"
+                                size="icon"
+                                onClick={() =>
+                                  handleStatusChange(submission.id, "rejected")
+                                }
+                              >
+                                <X className="h-4 w-4 text-red-500" />
+                              </Button>
+                            </>
+                          )}
                         </>
                       )}
                     </TableCell>
