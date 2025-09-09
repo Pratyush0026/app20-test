@@ -38,7 +38,6 @@ async function getOffers(): Promise<Offer[]> {
     //     isActive: offer.isActive
     //   });
     // });
-    console.log('new offers added')
 
     return data;
   } catch (error) {
